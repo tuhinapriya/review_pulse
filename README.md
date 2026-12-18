@@ -140,6 +140,7 @@ All endpoints except registration/login require `Authorization: Bearer <jwt>`.
 - Database: Supabase Postgres with the `vector` extension enabled.
 - Set `VITE_API_URL` in Vercel to the deployed backend URL.
 - Set backend env vars in Render; do not commit `.env`.
+- `CORS_ORIGINS` is required in Render (for example `https://your-frontend.example.com`) and must not remain a localhost origin in production.
 
 ## Design Notes
 
