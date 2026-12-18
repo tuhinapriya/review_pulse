@@ -2,12 +2,15 @@
 
 from datetime import UTC, datetime, timedelta, timezone
 
+import pytest
+
 from app.services.trends import (
     _build_week_summary,
     _compute_wow_delta,
     _compute_wow_delta_from_timeline,
     _latest_complete_week_start,
     _normalize_to_utc,
+    normalize_trend_window,
 )
 
 
@@ -89,3 +92,10 @@ class TestTrendTimelineMath:
     def test_latest_complete_week_start(self):
         as_of = datetime(2026, 1, 21, 15, 0, tzinfo=UTC)
         assert _latest_complete_week_start(as_of) == datetime(2026, 1, 12, 0, 0, tzinfo=UTC)
+
+    def test_normalize_trend_window_rejects_reversed_range_after_utc_normalization(self):
+        from_date = datetime(2026, 1, 2, 1, 0, tzinfo=timezone(timedelta(hours=2)))  # 23:00Z
+        to_date = datetime(2026, 1, 1, 22, 30, tzinfo=UTC)  # 22:30Z
+
+        with pytest.raises(ValueError, match="from_date must be earlier than to_date"):
+            normalize_trend_window(from_date, to_date)

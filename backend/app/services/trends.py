@@ -18,10 +18,7 @@ async def get_sentiment_trends(
     all rows into Python. For books with thousands of reviews this is
     significantly faster and avoids memory pressure in the worker.
     """
-    from_date = _normalize_to_utc(from_date) or (datetime.now(UTC) - timedelta(days=90))
-    to_date = _normalize_to_utc(to_date) or datetime.now(UTC)
-    if from_date > to_date:
-        from_date, to_date = to_date, from_date
+    from_date, to_date = normalize_trend_window(from_date, to_date)
 
     result = await db.execute(
         text("""
@@ -116,6 +113,17 @@ def _compute_wow_delta(current: float, previous: float) -> str:
     if delta <= -5.0:
         return "declining"
     return "stable"
+
+
+def normalize_trend_window(
+    from_date: datetime | None,
+    to_date: datetime | None,
+) -> tuple[datetime, datetime]:
+    normalized_from = _normalize_to_utc(from_date) or (datetime.now(UTC) - timedelta(days=90))
+    normalized_to = _normalize_to_utc(to_date) or datetime.now(UTC)
+    if normalized_from > normalized_to:
+        raise ValueError("from_date must be earlier than to_date")
+    return normalized_from, normalized_to
 
 
 def _compute_wow_delta_from_timeline(timeline: list[dict], as_of: datetime) -> dict:
@@ -235,7 +243,7 @@ async def get_book_comparison(
                 ) AS negative_pct,
                 ROUND(
                     SUM(CASE WHEN r.is_ai_generated = true THEN 1 ELSE 0 END)::numeric
-                    / NULLIF(COUNT(r.id), 0), 4
+                    / NULLIF(COUNT(r.is_ai_generated), 0), 4
                 ) AS ai_flagged_rate,
                 ROUND(SUM(COALESCE(r.cost_usd, 0))::numeric, 6) AS total_cost_usd
             FROM books b

@@ -151,13 +151,17 @@ def llm_config_issues() -> list[str]:
     return issues
 
 
+def normalized_environment() -> str:
+    return settings.environment.strip().lower()
+
+
 def runtime_config_issues() -> list[str]:
     issues: list[str] = []
 
     if settings.embedding_dim <= 0:
         issues.append("EMBEDDING_DIM must be a positive integer")
 
-    if settings.environment == "production":
+    if normalized_environment() == "production":
         if settings.secret_key == "change-me-in-production":
             issues.append("SECRET_KEY cannot use the development placeholder in production")
         if settings.admin_token == "change-me-admin-token":

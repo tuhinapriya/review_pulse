@@ -61,6 +61,7 @@ async def test_comparison_sentiment_percentages_use_analyzed_rows_only(
                 body="Positive analyzed review",
                 review_date=datetime.now(UTC),
                 sentiment="positive",
+                is_ai_generated=True,
             ),
             review_factory(
                 book_id=book.id,
@@ -68,6 +69,7 @@ async def test_comparison_sentiment_percentages_use_analyzed_rows_only(
                 body="Unanalyzed review",
                 review_date=datetime.now(UTC),
                 sentiment=None,
+                is_ai_generated=None,
             ),
         ]
     )
@@ -79,3 +81,4 @@ async def test_comparison_sentiment_percentages_use_analyzed_rows_only(
     assert float(rows[0]["positive_pct"]) == 1.0
     assert float(rows[0]["mixed_pct"]) == 0.0
     assert float(rows[0]["negative_pct"]) == 0.0
+    assert float(rows[0]["ai_flagged_rate"]) == 1.0

@@ -5,13 +5,13 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.config import config_diagnostics, settings
+from app.config import config_diagnostics, normalized_environment, settings
 from app.core.logging import setup_logging
 from app.db.session import engine
 
 
 def validate_startup_config_or_raise(diagnostics: dict) -> None:
-    if settings.environment.lower() == "production" and not diagnostics.get("config_valid", True):
+    if normalized_environment() == "production" and not diagnostics.get("config_valid", True):
         issues = (
             diagnostics.get("supabase_issues", [])
             + diagnostics.get("llm_issues", [])
