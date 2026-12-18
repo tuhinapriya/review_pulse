@@ -4,6 +4,21 @@ ReviewPulse is a review-intelligence dashboard for independent authors. It inges
 
 Built with a modern full-stack toolchain: **FastAPI, SQLAlchemy 2.0, Celery, Redis, Postgres/pgvector, React, TypeScript, Vite, and Tailwind**.
 
+## Demo scope and limitations
+
+- This portfolio build uses synthetic review ingestion to keep behavior reproducible and low risk.
+- KPI trends and costs are product diagnostics, not business-performance claims.
+- Production data pipelines, provider SLAs, and long-horizon benchmarking are out of scope for this demo.
+
+```mermaid
+flowchart LR
+    A[Review sources] --> B[Celery ingest jobs]
+    B --> C[LLM analysis<br/>sentiment, themes, actionability]
+    C --> D[(Postgres + pgvector)]
+    D --> E[FastAPI]
+    E --> F[React dashboard]
+```
+
 ## What Works
 
 - Author registration/login with Supabase Auth JWTs.
@@ -26,7 +41,7 @@ Prerequisites:
 - DeepSeek API key; Anthropic key is optional unless `LLM_PROVIDER=anthropic`
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/tuhinapriya/review_pulse.git
 cd review_pulse
 cp .env.example .env
 ```
@@ -107,6 +122,10 @@ Integration tests are intentionally separate because they require Postgres/Redis
 
 These metrics are diagnostic for product behavior, not business-performance claims.
 
+## Design Notes
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the compact architecture walkthrough: async ingest, tenant boundary, LLM adapter, pgvector choice, webhook signing, and key trade-offs.
+
 ## API Map
 
 Base URL: `http://localhost:8000/api/v1`
@@ -128,7 +147,7 @@ All endpoints except registration/login require `Authorization: Bearer <jwt>`.
 | `POST` | `/search` | Semantic search across the author's catalog |
 | `GET` | `/authors/{id}/activity` | What's new since last login |
 | `GET` | `/authors/{id}/digest` | Weekly digest preview |
-| `POST` | `/reviews/{id}/draft-response` | P1 feature: AI-drafted author reply |
+| `POST` | `/reviews/{id}/draft-response` | P1: AI-drafted author reply |
 | `POST` | `/webhooks` | Register signed ingestion-complete webhooks |
 | `GET` | `/admin/metrics` | Observability panel data |
 | `GET` | `/health` | Service health check |
@@ -141,16 +160,3 @@ All endpoints except registration/login require `Authorization: Bearer <jwt>`.
 - Set `VITE_API_URL` in Vercel to the deployed backend URL.
 - Set backend env vars in Render; do not commit `.env`.
 - `CORS_ORIGINS` is required in Render (for example `https://your-frontend.example.com`) and must not remain a localhost origin in production.
-
-## Design Notes
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the compact architecture walkthrough: async ingest, tenant boundary, LLM adapter, pgvector choice, webhook signing, and key trade-offs.
-
-## CI scope and rationale
-
-The GitHub Actions workflow runs:
-
-- backend lint + unit tests (fast, deterministic, no external services)
-- frontend lint + type-check + production build
-
-Integration tests remain local/optional in CI because they need a live Postgres/Redis stack.
