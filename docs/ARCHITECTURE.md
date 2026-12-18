@@ -26,6 +26,14 @@ Supabase Postgres 16 + pgvector   Scheduled re-ingest
 
 **Rate limits and partial success.** LLM calls are guarded by a semaphore, retried with exponential backoff and jitter, and logged with review/job context. Per-review failures are collected rather than aborting the whole job; a 47/50 ingest is marked `partial` and remains useful.
 
+**KPI framing is operational, not financial.** Dashboard KPIs are quality/ops signals:
+
+- positive/mixed/negative sentiment share by week
+- week-over-week trend based on positive share delta with a ±5 percentage-point stability band
+- review-level AI-flag rate and processing-cost totals
+
+These are intended for workflow prioritization and quality triage, not revenue forecasting.
+
 **pgvector IVFFlat.** Review embeddings live in Postgres next to relational review/book/author data. IVFFlat is the initial index because it is fast to build and memory-light for the expected demo scale. If this reached millions of vectors, I would switch to HNSW and tune `m`, `ef_construction`, and query-time `ef_search`.
 
 **P1 feature: AI draft responses.** I added `POST /reviews/{id}/draft-response` because authors do not just need to read reviews; they need to decide whether and how to respond. Drafts are shown as editable starting points, not auto-sent replies.
@@ -47,3 +55,8 @@ Receivers should reject timestamps outside a 5-minute replay window, recompute t
 | Service-layer tenant checks | Obvious in code and easy to test | Add RLS before handling real customer data |
 | Digest preview only | Shows product value without email plumbing | Add Resend/SendGrid and unsubscribe handling |
 | Simple admin metrics endpoint | Enough to debug jobs/costs quickly | Add hosted logs/tracing for production |
+
+## Validation and CI
+
+- Local reproducibility path: `make docker-up`, `make migrate`, backend unit/integration tests, frontend lint + type-check + build.
+- CI is intentionally scoped to deterministic checks (backend lint + unit tests, frontend lint/type/build) so pull requests get fast, reliable signals without requiring external hosted services.

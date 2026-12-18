@@ -10,7 +10,13 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { fetchReviews, fetchTrends, draftResponse, type Review } from "@/lib/api";
+import {
+  fetchReviews,
+  fetchTrends,
+  draftResponse,
+  type Review,
+  type SentimentTrendsResponse,
+} from "@/lib/api";
 import Badge from "@/components/Badge";
 
 export default function BookDetailPage() {
@@ -72,7 +78,7 @@ export default function BookDetailPage() {
           {reviewsQuery.isLoading && <p className="text-muted-foreground text-sm">Loading…</p>}
 
           <div className="space-y-3">
-            {reviewsQuery.data?.reviews?.map((review: Review) => (
+            {reviewsQuery.data?.items?.map((review: Review) => (
               <ReviewCard key={review.id} review={review} />
             ))}
           </div>
@@ -92,6 +98,9 @@ export default function BookDetailPage() {
       {activeTab === "trends" && (
         <div>
           {trendsQuery.isLoading && <p className="text-muted-foreground text-sm">Loading…</p>}
+          {trendsQuery.isError && (
+            <p className="text-sm text-destructive">Could not load trend analytics.</p>
+          )}
           {trendsQuery.data && <TrendsChart data={trendsQuery.data} />}
         </div>
       )}
@@ -109,6 +118,8 @@ function ReviewCard({ review }: { review: Review }) {
     try {
       const { data } = await draftResponse(review.id, tone);
       setDraft(data.draft);
+    } catch {
+      setDraft("Could not generate a draft right now. Please try again.");
     } finally {
       setDrafting(false);
     }
@@ -119,19 +130,25 @@ function ReviewCard({ review }: { review: Review }) {
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium">{review.reviewer_name}</span>
         <div className="flex gap-1.5">
-          <Badge
-            label={review.sentiment}
-            variant={review.sentiment === "mixed" ? "neutral" : (review.sentiment as "positive" | "negative")}
-          />
+          {review.sentiment && (
+            <Badge
+              label={review.sentiment}
+              variant={
+                review.sentiment === "mixed"
+                  ? "neutral"
+                  : (review.sentiment as "positive" | "negative")
+              }
+            />
+          )}
           {review.is_actionable && <Badge label="actionable" />}
           {review.is_ai_generated && <Badge label="AI" variant="neutral" />}
         </div>
       </div>
-      <p className="text-sm text-muted-foreground leading-relaxed">{review.summary}</p>
+      {review.summary && <p className="text-sm text-muted-foreground leading-relaxed">{review.summary}</p>}
       <p className="text-sm leading-relaxed">{review.body}</p>
-      {review.themes.length > 0 && (
+      {(review.themes?.length ?? 0) > 0 && (
         <div className="flex flex-wrap gap-1">
-          {review.themes.map((t) => (
+          {review.themes?.map((t) => (
             <Badge key={t} label={t} variant="neutral" />
           ))}
         </div>
@@ -166,19 +183,35 @@ function ReviewCard({ review }: { review: Review }) {
   );
 }
 
-function TrendsChart({ data }: { data: { weekly: { week: string; positive: number; negative: number; neutral: number }[] } }) {
+function TrendsChart({ data }: { data: SentimentTrendsResponse }) {
+  const weekly = data.sentiment_over_time.map((point) => ({
+    week: point.week.slice(0, 10),
+    positive: point.positive,
+    mixed: point.mixed,
+    negative: point.negative,
+  }));
+  const wowLabel = (() => {
+    if (data.wow_delta.trend === "insufficient_data") return "Need at least two weeks of data.";
+    const change = data.wow_delta.positive_pct_change ?? 0;
+    return `${change >= 0 ? "+" : ""}${change.toFixed(1)}pp vs previous week (${data.wow_delta.trend})`;
+  })();
+
   return (
     <div>
       <h3 className="text-sm font-medium mb-3">Weekly sentiment</h3>
+      <p className="text-xs text-muted-foreground mb-2">
+        KPI method: positive sentiment share by week. WoW threshold: ±
+        {data.window.wow_threshold_pp} percentage points. {wowLabel}
+      </p>
       <ResponsiveContainer width="100%" height={280}>
-        <LineChart data={data.weekly}>
+        <LineChart data={weekly}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
           <XAxis dataKey="week" tick={{ fontSize: 11 }} />
           <YAxis tick={{ fontSize: 11 }} />
           <Tooltip />
           <Line type="monotone" dataKey="positive" stroke="#22c55e" dot={false} strokeWidth={2} />
           <Line type="monotone" dataKey="negative" stroke="#ef4444" dot={false} strokeWidth={2} />
-          <Line type="monotone" dataKey="neutral" stroke="#94a3b8" dot={false} strokeWidth={2} />
+          <Line type="monotone" dataKey="mixed" stroke="#94a3b8" dot={false} strokeWidth={2} />
         </LineChart>
       </ResponsiveContainer>
     </div>

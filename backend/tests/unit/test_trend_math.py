@@ -8,7 +8,11 @@ quickly and be confident before integration tests run.
 """
 import pytest
 
-from app.services.trends import _compute_wow_delta
+from app.services.trends import (
+    _build_week_summary,
+    _compute_wow_delta,
+    _compute_wow_delta_from_timeline,
+)
 
 
 class TestWoWDelta:
@@ -50,3 +54,33 @@ class TestWoWDelta:
         result = _compute_wow_delta(current=55.0, previous=50.0)
         assert isinstance(result, str)
         assert result in ("improving", "declining", "stable")
+
+
+class TestTrendTimelineMath:
+    def test_wow_delta_requires_two_weeks(self):
+        result = _compute_wow_delta_from_timeline(
+            [{"week": "2026-01-01", "positive_pct": 75.0}]
+        )
+        assert result["trend"] == "insufficient_data"
+        assert result["positive_pct_change"] is None
+
+    def test_wow_delta_includes_previous_and_current_pct(self):
+        timeline = [
+            {"week": "2026-01-01", "positive_pct": 45.0},
+            {"week": "2026-01-08", "positive_pct": 55.0},
+        ]
+        result = _compute_wow_delta_from_timeline(timeline)
+        assert result["trend"] == "improving"
+        assert result["positive_pct_change"] == 10.0
+        assert result["previous_positive_pct"] == 45.0
+        assert result["current_positive_pct"] == 55.0
+
+    def test_build_week_summary_adds_totals_and_percentages(self):
+        summary = _build_week_summary(
+            "2026-01-01T00:00:00+00:00",
+            {"positive": 6, "mixed": 3, "negative": 1, "total": 10},
+        )
+        assert summary["total"] == 10
+        assert summary["positive_pct"] == 60.0
+        assert summary["mixed_pct"] == 30.0
+        assert summary["negative_pct"] == 10.0

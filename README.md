@@ -82,6 +82,31 @@ make test-unit        # fast tests
 make test-integration # requires docker-up + migrate
 ```
 
+### Reproducible local validation
+
+Use the same sequence locally and in code review:
+
+```bash
+make docker-up
+make migrate
+make test-unit
+cd frontend && npm run lint && npm run type-check && npm run build
+```
+
+Integration tests are intentionally separate because they require Postgres/Redis.
+
+## KPI and analytics methodology
+
+- **Sentiment share** = count of reviews by sentiment / total analyzed reviews in the time bucket.
+- **WoW trend** uses positive-sentiment percentage-point delta between the two latest weeks:
+  - `>= +5pp`: improving
+  - `<= -5pp`: declining
+  - otherwise: stable
+- **Comparison page percentages** are per-book shares, not global averages.
+- **Total cost USD** is the sum of per-review model spend captured during analysis.
+
+These metrics are diagnostic for product behavior, not business-performance claims.
+
 ## API Map
 
 Base URL: `http://localhost:8000/api/v1`
@@ -119,3 +144,12 @@ All endpoints except registration/login require `Authorization: Bearer <jwt>`.
 ## Design Notes
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the compact architecture walkthrough: async ingest, tenant boundary, LLM adapter, pgvector choice, webhook signing, and key trade-offs.
+
+## CI scope and rationale
+
+The GitHub Actions workflow runs:
+
+- backend lint + unit tests (fast, deterministic, no external services)
+- frontend lint + type-check + production build
+
+Integration tests remain local/optional in CI because they need a live Postgres/Redis stack.

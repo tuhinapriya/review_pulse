@@ -44,7 +44,18 @@ def create_app() -> FastAPI:
     async def log_requests(request: Request, call_next):
         log = structlog.get_logger()
         start = time.perf_counter()
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception:
+            duration_ms = round((time.perf_counter() - start) * 1000, 2)
+            log.exception(
+                "request_failed",
+                method=request.method,
+                path=request.url.path,
+                duration_ms=duration_ms,
+            )
+            raise
+
         duration_ms = round((time.perf_counter() - start) * 1000, 2)
         log.info(
             "request",

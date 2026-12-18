@@ -32,7 +32,7 @@ export default function ComparePage() {
       <h1 className="text-xl font-semibold mb-4">Compare Books</h1>
       <p className="text-sm text-muted-foreground mb-6">
         Select 2–10 books to view a side-by-side breakdown of sentiment, themes, and AI-generated
-        review rates.
+        review rates. Percentages are computed as share of analyzed reviews per book.
       </p>
 
       {/* Selection checkboxes */}
@@ -77,9 +77,12 @@ export default function ComparePage() {
               <tr className="border-b text-left text-muted-foreground">
                 <th className="py-2 pr-4 font-medium">Book</th>
                 <th className="py-2 pr-4 font-medium">Avg ★</th>
+                <th className="py-2 pr-4 font-medium">n</th>
                 <th className="py-2 pr-4 font-medium">Positive</th>
+                <th className="py-2 pr-4 font-medium">Mixed</th>
                 <th className="py-2 pr-4 font-medium">Negative</th>
                 <th className="py-2 pr-4 font-medium">AI %</th>
+                <th className="py-2 pr-4 font-medium">Cost (USD)</th>
                 <th className="py-2 font-medium">Top themes</th>
               </tr>
             </thead>
@@ -88,9 +91,12 @@ export default function ComparePage() {
                 <tr key={row.id} className="border-b">
                   <td className="py-3 pr-4 font-medium">{row.title}</td>
                   <td className="py-3 pr-4">{formatRating(row.avg_rating)}</td>
+                  <td className="py-3 pr-4">{row.review_count}</td>
                   <td className="py-3 pr-4 text-green-700">{formatPercent(row.positive_pct)}</td>
+                  <td className="py-3 pr-4 text-slate-700">{formatPercent(row.mixed_pct)}</td>
                   <td className="py-3 pr-4 text-red-700">{formatPercent(row.negative_pct)}</td>
                   <td className="py-3 pr-4">{formatPercent(row.ai_flagged_rate)}</td>
+                  <td className="py-3 pr-4">{formatCurrency(row.total_cost_usd)}</td>
                   <td className="py-3">
                     <div className="flex flex-wrap gap-1">
                       {row.top_themes.slice(0, 3).map((t) => (
@@ -119,4 +125,11 @@ function formatPercent(value: number | string | null | undefined): string {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return "—";
   return `${Math.round(numeric * 100)}%`;
+}
+
+function formatCurrency(value: number | string | null | undefined): string {
+  if (value == null) return "—";
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return "—";
+  return `$${numeric.toFixed(4)}`;
 }
