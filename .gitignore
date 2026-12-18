@@ -29,7 +29,7 @@ dist/
 .idea/
 .vscode/
 
-# Assignment planning/source docs kept out of the submission commit
+# Local planning/source docs kept out of commits
 plan/
 
 # Accidental root npm artifact; the real frontend lockfile is frontend/package-lock.json

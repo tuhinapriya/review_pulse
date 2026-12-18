@@ -2,7 +2,7 @@
 
 ReviewPulse is a review-intelligence dashboard for independent authors. It ingests book reviews asynchronously, analyzes sentiment/themes/actionability with an LLM, stores embeddings in Postgres/pgvector, and gives authors catalog, per-book, search, comparison, digest, and "what's new" views.
 
-Built for the Tweeds full-stack take-home with the stack they called out: **FastAPI, SQLAlchemy 2.0, Celery, Redis, Postgres/pgvector, React, TypeScript, Vite, and Tailwind**.
+Built with a modern full-stack toolchain: **FastAPI, SQLAlchemy 2.0, Celery, Redis, Postgres/pgvector, React, TypeScript, Vite, and Tailwind**.
 
 ## What Works
 

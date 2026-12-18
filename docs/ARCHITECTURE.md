@@ -18,7 +18,7 @@ Supabase Postgres 16 + pgvector   Scheduled re-ingest
 
 **Async ingestion with Celery.** `POST /books/{id}/ingest` returns `202` after creating an ingestion job and queueing work. The worker generates synthetic reviews, skips existing review hashes, analyzes new reviews, embeds them, stores costs/tokens, updates progress, and fires completion webhooks. Celery was chosen over in-process FastAPI background tasks because jobs can run 30-60 seconds and should survive web-worker restarts.
 
-**Synthetic reviews, real pipeline.** The assignment allowed synthetic mode, so ingestion generates realistic structured reviews instead of scraping Amazon. The rest of the system is intentionally the same shape a real scraper/API feed would use: raw review text in, analysis/embedding/dedupe/storage out.
+**Synthetic reviews, real pipeline.** Ingestion generates realistic structured reviews instead of scraping Amazon. The rest of the system is intentionally the same shape a real scraper/API feed would use: raw review text in, analysis/embedding/dedupe/storage out.
 
 **Multi-tenant boundary in service queries.** `books.author_id` is the tenant boundary. Endpoints that touch books, reviews, jobs, trends, comparison, or search join through books and filter by the current author. I chose explicit service-layer checks over Postgres RLS because they are easy to audit in code review and straightforward with async connection pooling. The integration tests include a tenant-isolation bypass check; failure there should be treated as P0.
 
