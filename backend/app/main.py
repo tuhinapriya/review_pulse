@@ -10,6 +10,16 @@ from app.core.logging import setup_logging
 from app.db.session import engine
 
 
+def validate_startup_config_or_raise(diagnostics: dict) -> None:
+    if settings.environment.lower() == "production" and not diagnostics.get("config_valid", True):
+        issues = (
+            diagnostics.get("supabase_issues", [])
+            + diagnostics.get("llm_issues", [])
+            + diagnostics.get("runtime_issues", [])
+        )
+        raise RuntimeError(f"Invalid production configuration: {issues}")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     setup_logging()
@@ -17,6 +27,7 @@ async def lifespan(app: FastAPI):
     log.info("ReviewPulse API starting", environment=settings.environment)
     diagnostics = config_diagnostics()
     log.info("configuration check", **diagnostics)
+    validate_startup_config_or_raise(diagnostics)
     yield
     await engine.dispose()
     log.info("ReviewPulse API stopped")

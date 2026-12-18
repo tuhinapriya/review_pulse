@@ -1,4 +1,7 @@
+import pytest
+
 from app.config import config_diagnostics, runtime_config_issues, settings
+from app.main import validate_startup_config_or_raise
 
 
 def test_runtime_config_rejects_placeholder_prod_secrets(monkeypatch):
@@ -26,3 +29,18 @@ def test_config_diagnostics_exposes_runtime_issues(monkeypatch):
     diagnostics = config_diagnostics()
     assert diagnostics["runtime_issues"]
     assert diagnostics["config_valid"] is False
+
+
+def test_startup_fails_in_production_when_config_invalid(monkeypatch):
+    monkeypatch.setattr(settings, "environment", "production")
+    diagnostics = {"config_valid": False, "supabase_issues": ["x"], "llm_issues": [], "runtime_issues": []}
+
+    with pytest.raises(RuntimeError, match="Invalid production configuration"):
+        validate_startup_config_or_raise(diagnostics)
+
+
+def test_startup_allows_invalid_config_outside_production(monkeypatch):
+    monkeypatch.setattr(settings, "environment", "development")
+    diagnostics = {"config_valid": False, "supabase_issues": ["x"], "llm_issues": [], "runtime_issues": []}
+
+    validate_startup_config_or_raise(diagnostics)

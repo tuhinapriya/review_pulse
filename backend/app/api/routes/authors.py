@@ -130,7 +130,7 @@ async def _list_books_with_stats(author_id: str, db: AsyncSession) -> list[dict]
                 ROUND(AVG(r.rating)::numeric, 2) AS avg_rating,
                 ROUND(
                     SUM(CASE WHEN r.sentiment = 'positive' THEN 1 ELSE 0 END)::numeric
-                    / NULLIF(COUNT(r.id), 0), 4
+                    / NULLIF(COUNT(r.sentiment), 0), 4
                 ) AS positive_pct,
                 ROUND(SUM(COALESCE(r.cost_usd, 0))::numeric, 6) AS total_cost_usd,
                 MAX(j.completed_at) AS last_ingested_at
