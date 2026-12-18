@@ -28,23 +28,53 @@ for arg in "$@"; do
   esac
 done
 
-# ── Kill processes started by start.sh ───────────────────────────────────────
-# We kill by process name rather than PID file to handle cases where start.sh
-# was killed without cleanup (e.g., terminal closed).
+# ── Stop processes started by start.sh using PID files ───────────────────────
+PID_DIR="$SCRIPT_DIR/.pids"
 
-info "Stopping backend processes..."
+stop_from_pid_file() {
+  local service_name="$1"
+  local pid_file="$2"
+  local pid
+  local attempts=0
 
-# FastAPI / uvicorn
-pkill -f "uvicorn app.main:app" 2>/dev/null && info "  Stopped uvicorn" || true
+  if [ ! -f "$pid_file" ]; then
+    info "  No PID file for $service_name ($pid_file)"
+    return
+  fi
 
-# Celery worker
-pkill -f "celery -A app.tasks.celery_app worker" 2>/dev/null && info "  Stopped Celery worker" || true
+  pid="$(cat "$pid_file" 2>/dev/null || true)"
+  if [[ ! "$pid" =~ ^[0-9]+$ ]]; then
+    info "  Ignoring invalid PID file for $service_name"
+    rm -f "$pid_file"
+    return
+  fi
 
-# Celery beat (if running)
-pkill -f "celery -A app.tasks.celery_app beat" 2>/dev/null && info "  Stopped Celery beat" || true
+  if ! kill -0 "$pid" 2>/dev/null; then
+    info "  $service_name is not running (stale PID file)"
+    rm -f "$pid_file"
+    return
+  fi
 
-# Vite dev server
-pkill -f "vite" 2>/dev/null && info "  Stopped Vite" || true
+  kill "$pid" 2>/dev/null || true
+  while kill -0 "$pid" 2>/dev/null && [ "$attempts" -lt 20 ]; do
+    sleep 0.25
+    attempts=$((attempts + 1))
+  done
+
+  if kill -0 "$pid" 2>/dev/null; then
+    info "  $service_name did not stop gracefully; forcing shutdown"
+    kill -9 "$pid" 2>/dev/null || true
+  fi
+
+  rm -f "$pid_file"
+  info "  Stopped $service_name"
+}
+
+info "Stopping local ReviewPulse app processes..."
+stop_from_pid_file "backend" "$PID_DIR/backend.pid"
+stop_from_pid_file "worker" "$PID_DIR/worker.pid"
+stop_from_pid_file "beat" "$PID_DIR/beat.pid"
+stop_from_pid_file "frontend" "$PID_DIR/frontend.pid"
 
 # ── Stop Docker Compose ───────────────────────────────────────────────────────
 if $REMOVE_VOLUMES; then

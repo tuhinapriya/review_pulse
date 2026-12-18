@@ -151,9 +151,31 @@ def llm_config_issues() -> list[str]:
     return issues
 
 
+def normalized_environment() -> str:
+    return settings.environment.strip().lower()
+
+
+def runtime_config_issues() -> list[str]:
+    issues: list[str] = []
+
+    if settings.embedding_dim <= 0:
+        issues.append("EMBEDDING_DIM must be a positive integer")
+
+    if normalized_environment() == "production":
+        if settings.secret_key == "change-me-in-production":
+            issues.append("SECRET_KEY cannot use the development placeholder in production")
+        if settings.admin_token == "change-me-admin-token":
+            issues.append("ADMIN_TOKEN cannot use the development placeholder in production")
+        if not settings.cors_origins:
+            issues.append("CORS_ORIGINS must include at least one origin in production")
+
+    return issues
+
+
 def config_diagnostics() -> dict:
     auth_issues = auth_config_issues()
     llm_issues = llm_config_issues()
+    runtime_issues = runtime_config_issues()
 
     return {
         "env_files": [
@@ -171,8 +193,10 @@ def config_diagnostics() -> dict:
             and not _is_missing_or_placeholder(settings.supabase_service_key)
         ),
         "supabase_issues": auth_issues,
+        "runtime_issues": runtime_issues,
         "llm_provider": settings.llm_provider,
         "llm_configured": not llm_issues,
         "llm_issues": llm_issues,
+        "config_valid": not (auth_issues or llm_issues or runtime_issues),
         "cors_origins": settings.cors_origins,
     }

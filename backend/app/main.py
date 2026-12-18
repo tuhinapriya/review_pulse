@@ -5,9 +5,19 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.config import config_diagnostics, settings
+from app.config import config_diagnostics, normalized_environment, settings
 from app.core.logging import setup_logging
 from app.db.session import engine
+
+
+def validate_startup_config_or_raise(diagnostics: dict) -> None:
+    if normalized_environment() == "production" and not diagnostics.get("config_valid", True):
+        issues = (
+            diagnostics.get("supabase_issues", [])
+            + diagnostics.get("llm_issues", [])
+            + diagnostics.get("runtime_issues", [])
+        )
+        raise RuntimeError(f"Invalid production configuration: {issues}")
 
 
 @asynccontextmanager
@@ -17,6 +27,7 @@ async def lifespan(app: FastAPI):
     log.info("ReviewPulse API starting", environment=settings.environment)
     diagnostics = config_diagnostics()
     log.info("configuration check", **diagnostics)
+    validate_startup_config_or_raise(diagnostics)
     yield
     await engine.dispose()
     log.info("ReviewPulse API stopped")
@@ -44,7 +55,18 @@ def create_app() -> FastAPI:
     async def log_requests(request: Request, call_next):
         log = structlog.get_logger()
         start = time.perf_counter()
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception:
+            duration_ms = round((time.perf_counter() - start) * 1000, 2)
+            log.exception(
+                "request_failed",
+                method=request.method,
+                path=request.url.path,
+                duration_ms=duration_ms,
+            )
+            raise
+
         duration_ms = round((time.perf_counter() - start) * 1000, 2)
         log.info(
             "request",

@@ -62,4 +62,4 @@ envVarGroups:
       - key: ADMIN_TOKEN
         generateValue: true
       - key: CORS_ORIGINS
-        value: http://localhost:5173
+        sync: false

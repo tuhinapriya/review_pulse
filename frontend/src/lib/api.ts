@@ -57,7 +57,7 @@ export const fetchJob = (jobId: string) =>
 // ─── Reviews ─────────────────────────────────────────────────────────────────
 
 export const fetchReviews = (bookId: string, params?: ReviewQueryParams) =>
-  apiClient.get(`/api/v1/books/${bookId}/reviews`, { params });
+  apiClient.get<ReviewListResponse>(`/api/v1/books/${bookId}/reviews`, { params });
 
 export const draftResponse = (reviewId: string, tone: string) =>
   apiClient.post<DraftResponse>(`/api/v1/reviews/${reviewId}/draft-response`, { tone });
@@ -65,7 +65,7 @@ export const draftResponse = (reviewId: string, tone: string) =>
 // ─── Trends ──────────────────────────────────────────────────────────────────
 
 export const fetchTrends = (bookId: string) =>
-  apiClient.get(`/api/v1/books/${bookId}/trends`);
+  apiClient.get<SentimentTrendsResponse>(`/api/v1/books/${bookId}/trends`);
 
 // ─── Comparison ──────────────────────────────────────────────────────────────
 
@@ -119,12 +119,20 @@ export interface Review {
   reviewer_name: string;
   body: string;
   rating: number;
-  sentiment: "positive" | "negative" | "mixed";
-  themes: string[];
-  summary: string;
-  is_actionable: boolean;
-  is_ai_generated: boolean;
+  sentiment: "positive" | "negative" | "mixed" | null;
+  themes: string[] | null;
+  summary: string | null;
+  is_actionable: boolean | null;
+  is_ai_generated: boolean | null;
   review_date?: string;
+}
+
+export interface ReviewListResponse {
+  items: Review[];
+  total: number;
+  page: number;
+  per_page: number;
+  has_next: boolean;
 }
 
 export interface ReviewQueryParams {
@@ -161,4 +169,33 @@ export interface SearchResult {
   reviewer_name: string;
   body: string;
   similarity: number;
+}
+
+export interface SentimentTrendsResponse {
+  window: {
+    from: string;
+    to: string;
+    bucket: "week";
+    wow_threshold_pp: number;
+  };
+  sentiment_over_time: Array<{
+    week: string;
+    positive: number;
+    mixed: number;
+    negative: number;
+    total: number;
+    positive_pct: number;
+    mixed_pct: number;
+    negative_pct: number;
+  }>;
+  theme_frequency_over_time: Array<{
+    week: string;
+    themes: Array<{ theme: string; count: number }>;
+  }>;
+  wow_delta: {
+    positive_pct_change: number | null;
+    current_positive_pct: number | null;
+    previous_positive_pct: number | null;
+    trend: "improving" | "declining" | "stable" | "insufficient_data";
+  };
 }

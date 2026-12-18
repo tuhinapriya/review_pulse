@@ -40,18 +40,34 @@ done
 
 # ── Track child PIDs so cleanup can kill them all ─────────────────────────────
 PIDS=()
+PID_DIR="$SCRIPT_DIR/.pids"
+mkdir -p "$PID_DIR"
+
+write_pid_file() {
+  local name="$1"
+  local pid="$2"
+  echo "$pid" > "$PID_DIR/$name.pid"
+}
+
+cleanup_pid_files() {
+  rm -f "$PID_DIR/backend.pid" "$PID_DIR/worker.pid" "$PID_DIR/beat.pid" "$PID_DIR/frontend.pid"
+}
 
 cleanup() {
   echo ""
   info "Shutting down all processes..."
   for pid in "${PIDS[@]}"; do
-    kill "$pid" 2>/dev/null || true
+    if kill -0 "$pid" 2>/dev/null; then
+      kill "$pid" 2>/dev/null || true
+    fi
   done
   wait 2>/dev/null || true
+  cleanup_pid_files
   success "All processes stopped. Run './stop.sh' to also stop Docker."
   exit 0
 }
 trap cleanup SIGINT SIGTERM
+trap cleanup_pid_files EXIT
 
 # ── 1. Prerequisite checks ────────────────────────────────────────────────────
 info "Checking prerequisites..."
@@ -152,17 +168,23 @@ mkdir -p "$LOG_DIR"
 info "Starting FastAPI backend (port 8000)..."
 (cd backend && uv run uvicorn app.main:app --reload --port 8000) \
   > "$LOG_DIR/backend.log" 2>&1 &
-PIDS+=($!)
+backend_pid=$!
+PIDS+=("$backend_pid")
+write_pid_file "backend" "$backend_pid"
 
 info "Starting Celery worker..."
 (cd backend && uv run celery -A app.tasks.celery_app worker --loglevel=info --concurrency=2) \
   > "$LOG_DIR/worker.log" 2>&1 &
-PIDS+=($!)
+worker_pid=$!
+PIDS+=("$worker_pid")
+write_pid_file "worker" "$worker_pid"
 
 info "Starting frontend dev server (port 5173)..."
 (cd frontend && npm run dev) \
   > "$LOG_DIR/frontend.log" 2>&1 &
-PIDS+=($!)
+frontend_pid=$!
+PIDS+=("$frontend_pid")
+write_pid_file "frontend" "$frontend_pid"
 
 # Give services a moment to start, then show status
 sleep 3

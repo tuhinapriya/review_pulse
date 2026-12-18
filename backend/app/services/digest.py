@@ -18,6 +18,7 @@ async def build_weekly_digest(db: AsyncSession, author_id: UUID) -> dict:
         text("""
             SELECT
                 COUNT(*) AS new_reviews,
+                COUNT(r.sentiment) AS analyzed_reviews,
                 ROUND(AVG(r.rating)::numeric, 2) AS avg_rating,
                 SUM(CASE WHEN r.sentiment = 'positive' THEN 1 ELSE 0 END) AS positive_count,
                 SUM(CASE WHEN r.sentiment = 'mixed' THEN 1 ELSE 0 END) AS mixed_count,
@@ -98,7 +99,7 @@ async def build_weekly_digest(db: AsyncSession, author_id: UUID) -> dict:
         "week_start": week_start.isoformat(),
         "headline": {
             "new_reviews": stats["new_reviews"] or 0,
-            "positive_pct": _percentage(stats["positive_count"], stats["new_reviews"]),
+            "positive_pct": _percentage(stats["positive_count"], stats["analyzed_reviews"]),
             "actionable_count": stats["actionable_count"] or 0,
             "trend": trend,
         },
@@ -120,12 +121,14 @@ async def _get_two_week_trend(db: AsyncSession, author_id: UUID) -> str:
             SELECT
                 SUM(CASE WHEN r.created_at >= :this_week_start
                          AND r.sentiment = 'positive' THEN 1 ELSE 0 END) AS this_positive,
-                SUM(CASE WHEN r.created_at >= :this_week_start THEN 1 ELSE 0 END) AS this_total,
+                SUM(CASE WHEN r.created_at >= :this_week_start
+                         AND r.sentiment IS NOT NULL THEN 1 ELSE 0 END) AS this_total,
                 SUM(CASE WHEN r.created_at < :this_week_start
                          AND r.created_at >= :prev_week_start
                          AND r.sentiment = 'positive' THEN 1 ELSE 0 END) AS prev_positive,
                 SUM(CASE WHEN r.created_at < :this_week_start
-                         AND r.created_at >= :prev_week_start THEN 1 ELSE 0 END) AS prev_total
+                         AND r.created_at >= :prev_week_start
+                         AND r.sentiment IS NOT NULL THEN 1 ELSE 0 END) AS prev_total
             FROM reviews r
             JOIN books b ON r.book_id = b.id
             WHERE b.author_id = :author_id
